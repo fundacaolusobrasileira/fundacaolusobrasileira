@@ -144,10 +144,7 @@ describe('syncCommunityMedia (integration)', () => {
 describe('submitCommunityMedia (integration)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockInsertSingle.mockResolvedValue({
-      data: { id: 'sub-123', event_id: 'e-1', author_name: 'João', email: 'j@e.com', url: 'http://img.jpg', type: 'image', message: 'Great event!', status: 'pending', created_at: '2026-03-30T10:00:00Z' },
-      error: null,
-    });
+    mockInsert.mockResolvedValue({ error: null });
   });
 
   const validSubmission = {
@@ -165,6 +162,7 @@ describe('submitCommunityMedia (integration)', () => {
     expect(mockFrom).toHaveBeenCalledWith('community_media_submissions');
     expect(mockInsert).toHaveBeenCalled();
     const payload = mockInsert.mock.calls[0]![0]![0] as any;
+    expect(payload.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(payload.event_id).toBe('e-1');
     expect(payload.author_name).toBe('João');
     expect(payload.email).toBe('j@e.com');
@@ -177,11 +175,11 @@ describe('submitCommunityMedia (integration)', () => {
     const { submitCommunityMedia } = await import('./community-media.service');
     const result = await submitCommunityMedia(validSubmission);
     expect(result).not.toBeNull();
-    expect(result!.id).toBe('sub-123');
+    expect(result!.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(result!.eventId).toBe('e-1');
     expect(result!.authorName).toBe('João');
     expect(result!.status).toBe('pending');
-    expect(result!.createdAt).toBe('2026-03-30T10:00:00Z');
+    expect(typeof result!.createdAt).toBe('string');
   });
 
   it('adds optimistic entry to PENDING_MEDIA_SUBMISSIONS store', async () => {
@@ -191,6 +189,12 @@ describe('submitCommunityMedia (integration)', () => {
     await submitCommunityMedia(validSubmission);
     expect(PENDING_MEDIA_SUBMISSIONS).toHaveLength(1);
     expect(PENDING_MEDIA_SUBMISSIONS[0].eventId).toBe('e-1');
+  });
+
+  it('insert nao encadeia select (visitante nao le a propria linha)', async () => {
+    const { submitCommunityMedia } = await import('./community-media.service');
+    await submitCommunityMedia(validSubmission);
+    expect(mockInsertSelect).not.toHaveBeenCalled();
   });
 
   it('rejects javascript: URL — returns null, toast, no Supabase call', async () => {
@@ -217,7 +221,7 @@ describe('submitCommunityMedia (integration)', () => {
   });
 
   it('returns null and shows error toast when Supabase insert fails', async () => {
-    mockInsertSingle.mockResolvedValue({ data: null, error: { message: 'RLS violation' } });
+    mockInsert.mockResolvedValue({ error: { message: 'RLS violation' } });
     const { submitCommunityMedia } = await import('./community-media.service');
     const { showToast } = await import('../store/app.store');
     const result = await submitCommunityMedia(validSubmission);
@@ -233,7 +237,7 @@ describe('submitCommunityMedia (integration)', () => {
     const { PENDING_MEDIA_SUBMISSIONS } = await import('../store/app.store');
     PENDING_MEDIA_SUBMISSIONS.length = 0;
 
-    mockInsertSingle.mockResolvedValue({ data: null, error: { message: 'RLS violation' } });
+    mockInsert.mockResolvedValue({ error: { message: 'RLS violation' } });
     const { submitCommunityMedia } = await import('./community-media.service');
     await submitCommunityMedia(validSubmission);
 
