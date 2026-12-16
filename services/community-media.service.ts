@@ -34,7 +34,9 @@ export const submitCommunityMedia = async (
     return null;
   }
 
+  const id = crypto.randomUUID();
   const payload = {
+    id,
     event_id: submission.eventId,
     author_name: submission.authorName,
     email: submission.email,
@@ -43,19 +45,23 @@ export const submitCommunityMedia = async (
     message: submission.message,
   };
 
-  const { data, error } = await supabase
+  // Visitante nao tem policy de SELECT (memorias nascem pendentes), entao o insert
+  // nao pode pedir a linha de volta: o id e gerado aqui e o retorno e montado local.
+  const { error } = await supabase
     .from('community_media_submissions')
-    .insert([payload])
-    .select('*')
-    .single();
+    .insert([payload]);
 
-  if (error || !data) {
+  if (error) {
     if (import.meta.env.DEV) console.error('submitCommunityMedia error:', error);
     showToast('Erro ao enviar mídia.', 'error');
     return null;
   }
 
-  const normalized = normalize(data);
+  const normalized = normalize({
+    ...payload,
+    status: 'pending',
+    created_at: new Date().toISOString(),
+  });
   PENDING_MEDIA_SUBMISSIONS.push(normalized);
   logActivity('Submissão de mídia', submission.authorName);
   notifyState();
