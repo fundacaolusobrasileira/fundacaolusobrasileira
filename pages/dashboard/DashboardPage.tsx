@@ -44,6 +44,26 @@ export const DashboardPage = () => {
   const [preCadastroOpen, setPreCadastroOpen] = useState(false);
   const [userManagerOpen, setUserManagerOpen] = useState(false);
 
+  type DashTab = 'geral' | 'conteudo' | 'comunidade' | 'documentos';
+  const [dashTab, setDashTab] = useState<DashTab>(() => {
+    try {
+      const saved = sessionStorage.getItem('flb_dash_tab');
+      if (saved === 'geral' || saved === 'conteudo' || saved === 'comunidade' || saved === 'documentos') return saved;
+    } catch { /* sessionStorage indisponivel */ }
+    return 'geral';
+  });
+  const changeDashTab = (t: DashTab) => {
+    setDashTab(t);
+    try { sessionStorage.setItem('flb_dash_tab', t); } catch { /* ignora */ }
+  };
+  const dashTabs: { id: DashTab; label: string; badge?: number }[] = [
+    { id: 'geral', label: 'Visão geral' },
+    { id: 'conteudo', label: 'Conteúdo' },
+    { id: 'comunidade', label: 'Comunidade', badge: ESTATUTOS_LEADS.length || undefined },
+    { id: 'documentos', label: 'Documentos' },
+  ];
+  const tabPanel = (id: DashTab) => (dashTab === id ? '' : 'hidden');
+
   const [membersTab, setMembersTab] = useState<'todos' | 'governanca' | 'inativos'>('todos');
   const [newsletterCopied, setNewsletterCopied] = useState(false);
   const [editingEvent, setEditingEvent] = useState<Partial<Event> | null>(null);
@@ -276,6 +296,25 @@ export const DashboardPage = () => {
             </div>
         </div>
 
+        {/* Abas do dashboard */}
+        <div className="mb-6 -mx-4 px-4 overflow-x-auto custom-scrollbar animate-fadeInUpSlow delay-100">
+          <div role="tablist" aria-label="Seções do dashboard" className="inline-flex gap-1 p-1 rounded-2xl bg-white border border-slate-200 shadow-sm min-w-max">
+            {dashTabs.map(t => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={dashTab === t.id}
+                onClick={() => changeDashTab(t.id)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-widest transition-colors flex items-center gap-2 ${dashTab === t.id ? 'bg-brand-900 text-white' : 'text-slate-500 hover:text-brand-900 hover:bg-slate-50'}`}
+              >
+                {t.label}
+                {t.badge ? <span className={`text-[9px] px-1.5 py-0.5 rounded-full ${dashTab === t.id ? 'bg-white/20 text-white' : 'bg-sand-100 text-sand-700'}`}>{t.badge}</span> : null}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div role="tabpanel" className={tabPanel('geral')}>
         {/* Content Grid */}
         <div className="grid lg:grid-cols-3 gap-6 animate-fadeInUpSlow delay-200 h-full">
             <Card className="flex flex-col h-full bg-white shadow-sm border-slate-200 overflow-hidden">
@@ -415,17 +454,24 @@ export const DashboardPage = () => {
           </Card>
         </div>
 
+        </div>
+
+        <div role="tabpanel" className={tabPanel('conteudo')}>
         <EventQrSection />
-
-        {isAdmin() && <InviteMemberSection />}
-
-        <BenefitsManagerSection />
 
         <ArticlesManagerSection />
 
-        <CouncilManagerSection />
+        <BenefitsManagerSection />
 
+        <CouncilManagerSection />
+        </div>
+
+        <div role="tabpanel" className={tabPanel('documentos')}>
         <DocumentManagerSection />
+        </div>
+
+        <div role="tabpanel" className={tabPanel('comunidade')}>
+        {isAdmin() && <InviteMemberSection />}
 
         {/* Estatutos Downloads — leads capturados no botão de download da página de Documentação */}
         <div className="mt-6 animate-fadeInUpSlow delay-300">
@@ -502,6 +548,8 @@ export const DashboardPage = () => {
               )}
             </div>
           </Card>
+        </div>
+
         </div>
 
       </SectionWrapper>
