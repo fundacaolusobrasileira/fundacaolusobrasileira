@@ -110,19 +110,6 @@ export const EventoColaborarPage = () => {
     setError('');
     setSubmitting(true);
 
-    // Não-autenticados: criar pré-cadastro como colaborador automaticamente
-    if (!isLoggedIn) {
-      createPreCadastro({
-        name: effectiveAuthorName,
-        email: effectiveEmail,
-        type: 'individual',
-        registrationType: 'colaborador',
-        message: `Enviou memória do evento: ${event.title}`,
-      });
-    } else if (formData.subscribeNewsletter && effectiveEmail) {
-      subscribeToNewsletter(effectiveEmail);
-    }
-
     const result = await submitCommunityMedia({
       eventId: event.id,
       authorName: effectiveAuthorName,
@@ -133,6 +120,18 @@ export const EventoColaborarPage = () => {
     });
     setSubmitting(false);
     if (result) {
+      // Só após a mídia ser salva. Não-autenticados: criar pré-cadastro como colaborador automaticamente
+      if (!isLoggedIn) {
+        createPreCadastro({
+          name: effectiveAuthorName,
+          email: effectiveEmail,
+          type: 'individual',
+          registrationType: 'colaborador',
+          message: `Enviou memória do evento: ${event.title}`,
+        });
+      } else if (formData.subscribeNewsletter && effectiveEmail) {
+        subscribeToNewsletter(effectiveEmail);
+      }
       setSuccess(true);
     } else {
       setError('Erro ao enviar memória. Tente novamente.');
